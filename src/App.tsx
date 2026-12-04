@@ -6,7 +6,6 @@ import {
   Smartphone, Monitor, RefreshCw, Check, ArrowRight, Eye
 } from 'lucide-react';
 
-// Default Seed Data for 100% Robust Fallback
 const DEFAULT_POSITIONS = [
   { id: 1, title: 'Software Engineer', department: 'Engineering', description: 'Develops and maintains core web applications.' },
   { id: 2, title: 'HR Manager', department: 'Human Resources', description: 'Manages recruitment, payroll, and employee relations.' },
@@ -22,21 +21,6 @@ const DEFAULT_EMPLOYEES = [
 
 const DEFAULT_SETTINGS = { work_days: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'], start_time: '08:00', end_time: '17:00', late_tolerance_minutes: 15 };
 
-const DEFAULT_ATTENDANCE = [
-  { id: 1, employee_id: 1, employee_name: 'Budi Santoso', position_title: 'Software Engineer', date: '03-Dec-2026', clock_in_time: '07:55', clock_in_selfie: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150', clock_out_time: '17:05', status: 'Hadir', notes: 'Tepat waktu' },
-  { id: 2, employee_id: 2, employee_name: 'Siti Rahma', position_title: 'HR Manager', date: '03-Dec-2026', clock_in_time: '08:10', clock_in_selfie: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150', clock_out_time: '17:00', status: 'Hadir', notes: 'Masuk normal' }
-];
-
-const DEFAULT_LEAVES = [
-  { id: 1, employee_id: 1, employee_name: 'Budi Santoso', position_title: 'Software Engineer', leave_type: 'Cuti Tahunan', start_date: '10-Dec-2026', end_date: '12-Dec-2026', reason: 'Acara keluarga di kampung halaman', status: 'Pending', created_at: '03-Dec-2026' }
-];
-
-const DEFAULT_PAYROLL = [
-  { id: 1, employee_id: 1, employee_name: 'Budi Santoso', email: 'budi@hrm.com', position_title: 'Software Engineer', daily_salary: 200000, period: 'December 2026', total_days_present: 2, total_amount: 400000, status: 'Unpaid' },
-  { id: 2, employee_id: 2, employee_name: 'Siti Rahma', email: 'siti@hrm.com', position_title: 'HR Manager', daily_salary: 250000, period: 'December 2026', total_days_present: 2, total_amount: 500000, status: 'Unpaid' },
-  { id: 3, employee_id: 3, employee_name: 'Ahmad Fauzi', email: 'ahmad@hrm.com', position_title: 'UI/UX Designer', daily_salary: 180000, period: 'December 2026', total_days_present: 1, total_amount: 180000, status: 'Unpaid' }
-];
-
 export default function App() {
   const [currentView, setCurrentView] = useState<'selector' | 'admin' | 'employee'>('selector');
   const [userRole, setUserRole] = useState<'admin' | 'employee' | null>(null);
@@ -48,46 +32,15 @@ export default function App() {
   const [loginType, setLoginType] = useState<'admin' | 'employee'>('admin');
   const [loginError, setLoginError] = useState('');
 
-  // Global App Data (with LocalStorage persistence as robust fallback)
-  const [employees, setEmployees] = useState<any[]>(() => {
-    const saved = localStorage.getItem('hrm_employees');
-    return saved ? JSON.parse(saved) : DEFAULT_EMPLOYEES;
-  });
+  // Global App Data
+  const [employees, setEmployees] = useState<any[]>(DEFAULT_EMPLOYEES);
+  const [positions, setPositions] = useState<any[]>(DEFAULT_POSITIONS);
+  const [workSettings, setWorkSettings] = useState<any>(DEFAULT_SETTINGS);
+  const [attendance, setAttendance] = useState<any[]>([]);
+  const [leaves, setLeaves] = useState<any[]>([]);
+  const [payroll, setPayroll] = useState<any[]>([]);
 
-  const [positions, setPositions] = useState<any[]>(() => {
-    const saved = localStorage.getItem('hrm_positions');
-    return saved ? JSON.parse(saved) : DEFAULT_POSITIONS;
-  });
-
-  const [workSettings, setWorkSettings] = useState<any>(() => {
-    const saved = localStorage.getItem('hrm_settings');
-    return saved ? JSON.parse(saved) : DEFAULT_SETTINGS;
-  });
-
-  const [attendance, setAttendance] = useState<any[]>(() => {
-    const saved = localStorage.getItem('hrm_attendance');
-    return saved ? JSON.parse(saved) : DEFAULT_ATTENDANCE;
-  });
-
-  const [leaves, setLeaves] = useState<any[]>(() => {
-    const saved = localStorage.getItem('hrm_leaves');
-    return saved ? JSON.parse(saved) : DEFAULT_LEAVES;
-  });
-
-  const [payroll, setPayroll] = useState<any[]>(() => {
-    const saved = localStorage.getItem('hrm_payroll');
-    return saved ? JSON.parse(saved) : DEFAULT_PAYROLL;
-  });
-
-  // Save to localStorage whenever data changes
-  useEffect(() => { localStorage.setItem('hrm_employees', JSON.stringify(employees)); }, [employees]);
-  useEffect(() => { localStorage.setItem('hrm_positions', JSON.stringify(positions)); }, [positions]);
-  useEffect(() => { localStorage.setItem('hrm_settings', JSON.stringify(workSettings)); }, [workSettings]);
-  useEffect(() => { localStorage.setItem('hrm_attendance', JSON.stringify(attendance)); }, [attendance]);
-  useEffect(() => { localStorage.setItem('hrm_leaves', JSON.stringify(leaves)); }, [leaves]);
-  useEffect(() => { localStorage.setItem('hrm_payroll', JSON.stringify(payroll)); }, [payroll]);
-
-  // Try fetching from server API, fallback gracefully to localStorage if network fails
+  // Fetch all data from Real Server Database API
   const loadData = async () => {
     try {
       const [empRes, posRes, setRes, attRes, leaveRes, payRes] = await Promise.all([
@@ -105,12 +58,15 @@ export default function App() {
       if (leaveRes && Array.isArray(leaveRes)) setLeaves(leaveRes);
       if (payRes && Array.isArray(payRes)) setPayroll(payRes);
     } catch (err) {
-      console.log('Using local state storage fallback.');
+      console.error('API sync error', err);
     }
   };
 
   useEffect(() => {
     loadData();
+    // Poll server database every 3 seconds for real-time multi-device synchronization
+    const interval = setInterval(loadData, 3000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -128,21 +84,7 @@ export default function App() {
         return;
       }
     } else {
-      // Check against current employees state first (fully synced with Backoffice)
-      const emp = employees.find((item: any) => item.email === loginEmail && item.password === loginPassword);
-      if (emp) {
-        const pos = positions.find((p: any) => p.id === Number(emp.position_id));
-        setUserRole('employee');
-        setCurrentUser({
-          ...emp,
-          position: pos ? pos.title : (emp.position_title || 'Karyawan'),
-          department: pos ? pos.department : (emp.department || 'Umum')
-        });
-        setCurrentView('employee');
-        return;
-      }
-
-      // Fallback to server API if not found in local state
+      // Try real Server API Login first
       try {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
@@ -155,10 +97,26 @@ export default function App() {
           setCurrentUser(data.user);
           setCurrentView(data.role === 'admin' ? 'admin' : 'employee');
           return;
+        } else {
+          setLoginError(data.message || 'Email atau password karyawan salah');
+          return;
         }
-      } catch (err) {}
-
-      setLoginError('Email atau password karyawan salah. Pastikan akun terdaftar di Backoffice Admin.');
+      } catch (err) {
+        // Fallback to local employees state check
+        const emp = employees.find((item: any) => item.email === loginEmail && item.password === loginPassword);
+        if (emp) {
+          const pos = positions.find((p: any) => p.id === Number(emp.position_id));
+          setUserRole('employee');
+          setCurrentUser({
+            ...emp,
+            position: pos ? pos.title : (emp.position_title || 'Karyawan'),
+            department: pos ? pos.department : (emp.department || 'Umum')
+          });
+          setCurrentView('employee');
+          return;
+        }
+        setLoginError('Email atau password karyawan salah. Pastikan akun terdaftar di Backoffice Admin.');
+      }
     }
   };
 
@@ -168,7 +126,6 @@ export default function App() {
     setCurrentView('selector');
   };
 
-  // Helper format IDR
   const formatIDR = (amount: number) => {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(amount);
   };
@@ -262,21 +219,14 @@ export default function App() {
     );
   }
 
-  // Render Admin Backoffice
   if (currentView === 'admin') {
     return <AdminBackoffice 
       employees={employees} 
-      setEmployees={setEmployees}
       positions={positions} 
-      setPositions={setPositions}
       workSettings={workSettings} 
-      setWorkSettings={setWorkSettings}
       attendance={attendance} 
-      setAttendance={setAttendance}
       leaves={leaves} 
-      setLeaves={setLeaves}
       payroll={payroll}
-      setPayroll={setPayroll}
       onLogout={handleLogout}
       onRefresh={loadData}
       formatIDR={formatIDR}
@@ -287,15 +237,12 @@ export default function App() {
     />;
   }
 
-  // Render Mobile PWA Karyawan
   return <EmployeeMobilePWA 
     currentUser={currentUser} 
     onLogout={handleLogout} 
     onRefresh={loadData}
     attendance={attendance}
-    setAttendance={setAttendance}
     leaves={leaves}
-    setLeaves={setLeaves}
     payroll={payroll}
     formatIDR={formatIDR}
     onSwitchToAdmin={() => setCurrentView('admin')}
@@ -306,8 +253,7 @@ export default function App() {
 // BACKOFFICE ADMIN COMPONENT
 // ==========================================
 function AdminBackoffice({ 
-  employees, setEmployees, positions, setPositions, workSettings, setWorkSettings, 
-  attendance, setAttendance, leaves, setLeaves, payroll, setPayroll, 
+  employees, positions, workSettings, attendance, leaves, payroll, 
   onLogout, onRefresh, formatIDR, onSwitchToEmployee 
 }: any) {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'employees' | 'positions' | 'settings' | 'attendance' | 'leaves' | 'payroll'>('dashboard');
@@ -339,7 +285,7 @@ function AdminBackoffice({
     }
   }, [workSettings]);
 
-  // Handle Save Employee (API + Local State)
+  // Save Employee strictly via Real Server API
   const handleSaveEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -355,43 +301,26 @@ function AdminBackoffice({
         setShowEmpModal(false);
         setEditingEmp(null);
         onRefresh();
-        return;
+      } else {
+        alert(data.message || 'Gagal menyimpan data karyawan');
       }
     } catch (err) {
-      // Fallback local update
+      alert('Koneksi server gagal');
     }
-
-    const selectedPos = positions.find((p: any) => p.id === Number(empForm.position_id));
-    if (editingEmp) {
-      setEmployees(employees.map((emp: any) => emp.id === editingEmp.id ? {
-        ...emp,
-        ...empForm,
-        position_title: selectedPos ? selectedPos.title : emp.position_title,
-        department: selectedPos ? selectedPos.department : emp.department
-      } : emp));
-    } else {
-      const newEmp = {
-        ...empForm,
-        id: Date.now(),
-        position_title: selectedPos ? selectedPos.title : 'Karyawan',
-        department: selectedPos ? selectedPos.department : 'Umum'
-      };
-      setEmployees([...employees, newEmp]);
-    }
-    setShowEmpModal(false);
-    setEditingEmp(null);
   };
 
   const handleDeleteEmployee = async (id: number) => {
     if (confirm('Yakin ingin menghapus karyawan ini?')) {
       try {
         await fetch(`/api/employees/${id}`, { method: 'DELETE' });
-      } catch (err) {}
-      setEmployees(employees.filter((e: any) => e.id !== id));
+        onRefresh();
+      } catch (err) {
+        alert('Gagal menghapus karyawan');
+      }
     }
   };
 
-  // Handle Save Position
+  // Save Position strictly via Real Server API
   const handleSavePosition = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -405,40 +334,43 @@ function AdminBackoffice({
         setShowPosModal(false);
         setPosForm({ title: '', department: '', description: '' });
         onRefresh();
-        return;
       }
-    } catch (err) {}
-
-    const newPos = { ...posForm, id: Date.now() };
-    setPositions([...positions, newPos]);
-    setShowPosModal(false);
-    setPosForm({ title: '', department: '', description: '' });
+    } catch (err) {
+      alert('Gagal menyimpan jabatan');
+    }
   };
 
   const handleDeletePosition = async (id: number) => {
     if (confirm('Yakin ingin menghapus jabatan ini?')) {
       try {
         await fetch(`/api/positions/${id}`, { method: 'DELETE' });
-      } catch (err) {}
-      setPositions(positions.filter((p: any) => p.id !== id));
+        onRefresh();
+      } catch (err) {
+        alert('Gagal menghapus jabatan');
+      }
     }
   };
 
-  // Handle Save Settings
+  // Save Settings strictly via Real Server API
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await fetch('/api/settings', {
+      const res = await fetch('/api/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(settingsForm)
       });
-    } catch (err) {}
-    setWorkSettings(settingsForm);
-    alert('Pengaturan jam kerja berhasil disimpan!');
+      const data = await res.json();
+      if (data.success) {
+        alert('Pengaturan jam kerja berhasil disimpan ke database!');
+        onRefresh();
+      }
+    } catch (err) {
+      alert('Gagal menyimpan pengaturan');
+    }
   };
 
-  // Handle Leave Approval
+  // Leave Approval strictly via Real Server API
   const handleLeaveStatus = async (id: number, status: string) => {
     try {
       await fetch(`/api/leaves/${id}/status`, {
@@ -446,51 +378,37 @@ function AdminBackoffice({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status })
       });
-    } catch (err) {}
-    setLeaves(leaves.map((l: any) => l.id === id ? { ...l, status } : l));
+      onRefresh();
+    } catch (err) {
+      alert('Gagal memperbarui status cuti');
+    }
   };
 
-  // Generate Payroll
+  // Generate Payroll strictly via Real Server API
   const handleGeneratePayroll = async () => {
     try {
-      await fetch('/api/payroll/generate', {
+      const res = await fetch('/api/payroll/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ period: 'December 2026' })
       });
-      onRefresh();
-      alert('Payroll periode December 2026 berhasil dihitung otomatis!');
-      return;
-    } catch (err) {}
-
-    // Local payroll generation fallback
-    const period = 'December 2026';
-    const newPayroll = employees.filter((e: any) => e.status === 'Active').map((emp: any) => {
-      const empAttendance = attendance.filter((a: any) => a.employee_id === emp.id && (a.status === 'Hadir' || a.status === 'Terlambat'));
-      const totalDays = empAttendance.length;
-      return {
-        id: emp.id,
-        employee_id: emp.id,
-        employee_name: emp.name,
-        email: emp.email,
-        position_title: emp.position_title || 'Karyawan',
-        daily_salary: emp.daily_salary || 150000,
-        period,
-        total_days_present: totalDays,
-        total_amount: totalDays * (emp.daily_salary || 150000),
-        status: 'Unpaid'
-      };
-    });
-    setPayroll(newPayroll);
-    alert('Payroll periode December 2026 berhasil dihitung secara lokal!');
+      const data = await res.json();
+      if (data.success) {
+        alert('Payroll periode December 2026 berhasil dihitung otomatis dari database kehadiran!');
+        onRefresh();
+      }
+    } catch (err) {
+      alert('Gagal generate payroll');
+    }
   };
 
   const handlePayPayroll = async (id: number) => {
     try {
       await fetch(`/api/payroll/${id}/pay`, { method: 'PUT' });
-    } catch (err) {}
-    const paid_date = '03-Dec-2026';
-    setPayroll(payroll.map((p: any) => p.id === id ? { ...p, status: 'Paid', paid_date } : p));
+      onRefresh();
+    } catch (err) {
+      alert('Gagal memproses pembayaran');
+    }
   };
 
   const todayDateStr = '03-Dec-2026';
@@ -552,7 +470,6 @@ function AdminBackoffice({
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col h-screen overflow-hidden">
-        {/* Top Header */}
         <header className="h-16 bg-slate-900 border-b border-slate-800 px-8 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-4">
             <h1 className="text-lg font-bold capitalize">
@@ -588,11 +505,9 @@ function AdminBackoffice({
           </div>
         </header>
 
-        {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-8 bg-slate-950">
           {activeTab === 'dashboard' && (
             <div className="space-y-6">
-              {/* Stats Cards */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
                   <div className="flex items-center justify-between mb-4">
@@ -633,7 +548,6 @@ function AdminBackoffice({
                 </div>
               </div>
 
-              {/* Recent Attendance & Quick Actions */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6">
                   <div className="flex items-center justify-between mb-4">
@@ -682,11 +596,11 @@ function AdminBackoffice({
                   <div>
                     <h3 className="font-bold mb-2">Panduan Sistem Ujian UAS</h3>
                     <p className="text-xs text-slate-400 leading-relaxed mb-4">
-                      Aplikasi ini mencakup Backoffice Admin & Mobile PWA Karyawan dengan ESS (Employee Self Service). Karyawan login menggunakan email dan password yang dikelola di panel ini. Presensi dilengkapi dengan foto selfie, dan penggajian dihitung secara otomatis berdasarkan nominal harian (Rp/hari).
+                      Aplikasi ini terhubung langsung ke database SQLite server. Setiap clock-in karyawan dengan foto selfie dan pengajuan cuti langsung tersinkronisasi secara real-time ke database admin.
                     </p>
                     <div className="space-y-2 text-xs text-slate-300">
                       <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400" /> Format tanggal global: DD-MMM-YYYY</div>
-                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400" /> Real database SQLite / localStorage sync</div>
+                      <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400" /> Real database SQLite single source of truth</div>
                       <div className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400" /> Mobile PWA fintech UI & Switcher</div>
                     </div>
                   </div>
@@ -1284,7 +1198,7 @@ function AdminBackoffice({
 // ==========================================
 // EMPLOYEE MOBILE PWA (ESS) COMPONENT
 // ==========================================
-function EmployeeMobilePWA({ currentUser, onLogout, onRefresh, attendance, setAttendance, leaves, setLeaves, payroll, formatIDR, onSwitchToAdmin }: any) {
+function EmployeeMobilePWA({ currentUser, onLogout, onRefresh, attendance, leaves, payroll, formatIDR, onSwitchToAdmin }: any) {
   const [activeTab, setActiveTab] = useState<'beranda' | 'presensi' | 'cuti' | 'laporan' | 'profil'>('beranda');
 
   const [cameraActive, setCameraActive] = useState(false);
@@ -1342,6 +1256,7 @@ function EmployeeMobilePWA({ currentUser, onLogout, onRefresh, attendance, setAt
     }
   };
 
+  // Submit Clock Action strictly via Real Server API
   const submitClockAction = async () => {
     if (!capturedSelfie) {
       alert('Silakan ambil foto selfie terlebih dahulu.');
@@ -1368,39 +1283,17 @@ function EmployeeMobilePWA({ currentUser, onLogout, onRefresh, attendance, setAt
         setCapturedSelfie(null);
         onRefresh();
         setActiveTab('beranda');
-        setActionLoading(false);
-        return;
+      } else {
+        alert(data.message || 'Gagal melakukan presensi');
       }
-    } catch (err) {}
-
-    // Local attendance fallback
-    if (clockActionType === 'in') {
-      const newAtt = {
-        id: Date.now(),
-        employee_id: currentUser.id,
-        employee_name: currentUser.name,
-        position_title: currentUser.position,
-        date: todayDateStr,
-        clock_in_time: timeNow,
-        clock_in_selfie: capturedSelfie,
-        status: 'Hadir',
-        notes: 'Tepat waktu'
-      };
-      setAttendance([newAtt, ...attendance]);
-      alert('Clock-In Berhasil!');
-    } else {
-      setAttendance(attendance.map((a: any) => (a.employee_id === currentUser.id && a.date === todayDateStr) ? {
-        ...a,
-        clock_out_time: timeNow,
-        clock_out_selfie: capturedSelfie
-      } : a));
-      alert('Clock-Out Berhasil!');
+    } catch (err) {
+      alert('Koneksi server gagal');
+    } finally {
+      setActionLoading(false);
     }
-    setCapturedSelfie(null);
-    setActionLoading(false);
-    setActiveTab('beranda');
   };
 
+  // Submit Leave strictly via Real Server API
   const submitLeave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -1420,25 +1313,12 @@ function EmployeeMobilePWA({ currentUser, onLogout, onRefresh, attendance, setAt
         alert('Pengajuan cuti berhasil dikirim ke Admin!');
         setReason('');
         onRefresh();
-        return;
+      } else {
+        alert('Gagal mengajukan cuti');
       }
-    } catch (err) {}
-
-    const newLeave = {
-      id: Date.now(),
-      employee_id: currentUser.id,
-      employee_name: currentUser.name,
-      position_title: currentUser.position,
-      leave_type: leaveType,
-      start_date: startDate,
-      end_date: endDate,
-      reason,
-      status: 'Pending',
-      created_at: todayDateStr
-    };
-    setLeaves([newLeave, ...leaves]);
-    alert('Pengajuan cuti berhasil dikirim secara lokal!');
-    setReason('');
+    } catch (err) {
+      alert('Koneksi server gagal');
+    }
   };
 
   return (

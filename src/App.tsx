@@ -117,35 +117,19 @@ export default function App() {
     e.preventDefault();
     setLoginError('');
 
-    // Try server login first, fallback to client-side authentication instantly if server unreachable
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: loginEmail, password: loginPassword, role: loginType })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setUserRole(data.role);
-        setCurrentUser(data.user);
-        setCurrentView(data.role === 'admin' ? 'admin' : 'employee');
-        return;
-      }
-    } catch (err) {
-      // Fallback to local authentication logic below
-    }
-
-    // Client-side fallback authentication
     if (loginType === 'admin') {
       if (loginEmail === 'admin@hrm.com' && loginPassword === 'admin123') {
         setUserRole('admin');
         setCurrentUser({ name: 'Super Admin', email: 'admin@hrm.com' });
         setCurrentView('admin');
+        return;
       } else {
         setLoginError('Email atau password admin salah (default: admin@hrm.com / admin123)');
+        return;
       }
     } else {
-      const emp = employees.find((e: any) => e.email === loginEmail && e.password === loginPassword);
+      // Check against current employees state first (fully synced with Backoffice)
+      const emp = employees.find((item: any) => item.email === loginEmail && item.password === loginPassword);
       if (emp) {
         const pos = positions.find((p: any) => p.id === Number(emp.position_id));
         setUserRole('employee');
@@ -155,9 +139,26 @@ export default function App() {
           department: pos ? pos.department : (emp.department || 'Umum')
         });
         setCurrentView('employee');
-      } else {
-        setLoginError('Email atau password karyawan salah');
+        return;
       }
+
+      // Fallback to server API if not found in local state
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: loginEmail, password: loginPassword, role: loginType })
+        });
+        const data = await res.json();
+        if (data.success) {
+          setUserRole(data.role);
+          setCurrentUser(data.user);
+          setCurrentView(data.role === 'admin' ? 'admin' : 'employee');
+          return;
+        }
+      } catch (err) {}
+
+      setLoginError('Email atau password karyawan salah. Pastikan akun terdaftar di Backoffice Admin.');
     }
   };
 
